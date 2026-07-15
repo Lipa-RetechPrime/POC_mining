@@ -1,0 +1,68 @@
+import { Button } from '../ui/Button'
+import { MaterialIcon } from '../ui/MaterialIcon'
+
+export function CardFooter({
+  stepCount,
+  onAddStep,
+  onSubmit,
+  submitting,
+  statusMessage,
+  showSubmit,
+}: {
+  stepCount: number
+  onAddStep: () => void
+  onSubmit?: () => void
+  submitting?: boolean
+  statusMessage?: string
+  showSubmit?: boolean
+}) {
+  return (
+    <footer className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-portal-border pt-6">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-portal-purple-soft px-3.5 py-1.5 text-[13px] font-semibold text-portal-purple-text">
+        <MaterialIcon name="show_chart" size={16} />
+        {stepCount} {stepCount === 1 ? 'Cost Item' : 'Cost Items'}
+      </span>
+
+      <div className="flex flex-wrap items-center gap-3">
+        {statusMessage && showSubmit ? (
+          <span className="text-sm text-portal-muted" role="status">
+            {statusMessage}
+          </span>
+        ) : null}
+        <Button variant="secondary" onClick={onAddStep}>
+          + Add Cost Item
+        </Button>
+        {showSubmit && onSubmit ? (
+          <Button variant="primary" disabled={submitting} onClick={onSubmit}>
+            {submitting ? 'Submitting…' : 'Submit'}
+          </Button>
+        ) : null}
+      </div>
+    </footer>
+  )
+}
+
+export function PageSubmitBar({
+  onSubmit,
+  submitting,
+  statusMessage,
+}: {
+  onSubmit: () => void
+  submitting: boolean
+  statusMessage?: string
+}) {
+  return (
+    <div className="flex justify-end gap-3">
+      {statusMessage ? (
+        <span className="self-center text-sm text-portal-muted" role="status">
+          {statusMessage}
+        </span>
+      ) : null}
+      <Button variant="primary" disabled={submitting} onClick={onSubmit}>
+        {submitting ? 'Submitting…' : 'Submit'}
+      </Button>
+    </div>
+  )
+}
+
+export { CardFooter as StepPager }
