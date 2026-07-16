@@ -3,8 +3,13 @@
 @tailwind utilities;
 
 :root {
-  --color-portal-navy: #1c2533;
-  --color-portal-purple: #8b5cf6;
+  --color-portal-navy: #1E293B;
+  --color-portal-purple: #8B5CF6;
+  --text-color: #475569;
+  --secondary-text-color: #B0B0B0;
+  --bg-light: rgba(30, 41, 59, 0.08);
+  --separator: #DDDDDD;
+  --stroke-color: #D9D9D9;
   font-family: Inter, system-ui, sans-serif;
 }
 
@@ -14,7 +19,8 @@
   }
 
   body {
-    @apply m-0 min-h-screen bg-portal-surface font-sans text-portal-title antialiased;
+    background-color: #F1F6FF;
+     color: var(--text-color);
     font-family: Inter, system-ui, sans-serif;
   }
 
@@ -35,6 +41,7 @@
     direction: ltr;
     -webkit-font-smoothing: antialiased;
     font-feature-settings: 'liga';
+    color: var(--secondary-color);
   }
 
   input[type='number'] {

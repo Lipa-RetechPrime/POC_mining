@@ -17,7 +17,7 @@ describe('validation', () => {
     expect(Object.keys(errors).length).toBeGreaterThan(0)
   })
 
-  it('requires automatic percentages to sum to 1', () => {
+  it('requires automatic percentages to sum to 100', () => {
     const entities = [{ id: 'ecl', code: 'ECL', sectorId: 'residential-buildings' }]
     const estimation = createEmptyEstimation(
       'residential-buildings',
@@ -35,14 +35,14 @@ describe('validation', () => {
         id: 'a',
         phaseType: 'C1',
         calculationMode: 'automatic',
-        percentage: 0.2,
+        percentage: 20,
         value: 20,
       },
       {
         id: 'b',
         phaseType: 'C2',
         calculationMode: 'automatic',
-        percentage: 0.3,
+        percentage: 30,
         value: 30,
       },
     ]
@@ -108,7 +108,7 @@ describe('validation', () => {
         id: 'b',
         phaseType: 'C2',
         calculationMode: 'automatic',
-        percentage: 0.6,
+        percentage: 60,
         value: 60,
       },
     ]
@@ -144,5 +144,39 @@ describe('validation', () => {
     ]
     const errors = validateEstimation(estimation)
     expect(Object.values(errors).some((m) => m.includes('already used'))).toBe(true)
+  })
+
+  it('validates only the active tab', () => {
+    const entities = [
+      { id: 'ecl', code: 'ECL', sectorId: 'residential-buildings' },
+      { id: 'mdo', code: 'MDO', sectorId: 'residential-buildings' },
+    ]
+    const estimation = createEmptyEstimation(
+      'residential-buildings',
+      'Residential buildings',
+      entities,
+    )
+
+    // activeEntityId is 'ecl' by default. Let's make ECL valid.
+    const eclStep = estimation.blocks[0].entityTabs[0].steps[0]
+    eclStep.details = 'Works'
+    eclStep.manpower = 1
+    eclStep.qrts = 1
+    eclStep.unitCost = 100
+    eclStep.amount = 100
+    eclStep.phases = [
+      {
+        id: 'a',
+        phaseType: 'C1',
+        calculationMode: 'manual',
+        percentage: null,
+        value: 100,
+      },
+    ]
+
+    // MDO (the other tab, index 1) is left completely empty/invalid.
+    // Since ECL is active, validateEstimation should return no errors.
+    const errors = validateEstimation(estimation)
+    expect(errors).toEqual({})
   })
 })

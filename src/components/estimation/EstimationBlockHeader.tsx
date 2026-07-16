@@ -21,10 +21,10 @@ export function EstimationBlockHeader({
         </p>
         <button
           type="button"
-          className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-portal-purple text-white hover:bg-portal-purple-bright focus:outline-none focus-visible:ring-2 focus-visible:ring-portal-purple"
+          // className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-portal-purple text-white hover:bg-portal-purple-bright focus:outline-none focus-visible:ring-2 focus-visible:ring-portal-purple"
           aria-label="Close"
         >
-          <MaterialIcon name="close" size={14} className="text-white" />
+          <MaterialIcon name="cancel" size={20} className="text-[--color-portal-purple]" />
         </button>
       </div>
 
@@ -55,7 +55,7 @@ export function EstimationBlockHeader({
             <MaterialIcon name="schedule" size={16} />
             {label}
           </span>
-          <Badge>All Values in Lakhs</Badge>
+          <Badge>All Estimations in Lakhs</Badge>
         </div>
       </div>
     </div>

@@ -9,9 +9,9 @@ function displayNumber(value: number | null): string | number {
 }
 
 const DEFAULT_LABELS = {
-  label1: 'Label 1',
-  label2: 'Label 2',
-  label3: 'Label 3',
+  label1: 'Manpower',
+  label2: 'QRTS',
+  label3: 'Unit Cost',
 } as const
 
 export function StepDetailsRow({
@@ -32,7 +32,8 @@ export function StepDetailsRow({
   onRemove?: () => void
 }) {
   const err = (field: string) => errors[field]
-  const labels = step.fieldLabels ?? DEFAULT_LABELS
+  // const labels = step.fieldLabels ?? DEFAULT_LABELS
+  const labels =  DEFAULT_LABELS
 
   return (
     <section className="mb-6">
@@ -66,8 +67,8 @@ export function StepDetailsRow({
         />
         <EditableLabeledInput
           label={labels.label1 || DEFAULT_LABELS.label1}
-          labelEditable
-          onLabelChange={(v) => onLabelChange('label1', v)}
+          // labelEditable
+          // onLabelChange={(v) => onLabelChange('label1', v)}
           type="number"
           min={0}
           placeholder="0"
@@ -78,8 +79,8 @@ export function StepDetailsRow({
         />
         <EditableLabeledInput
           label={labels.label2 || DEFAULT_LABELS.label2}
-          labelEditable
-          onLabelChange={(v) => onLabelChange('label2', v)}
+          // labelEditable
+          // onLabelChange={(v) => onLabelChange('label2', v)}
           type="number"
           min={0}
           placeholder="0"
@@ -90,8 +91,8 @@ export function StepDetailsRow({
         />
         <EditableLabeledInput
           label={labels.label3 || DEFAULT_LABELS.label3}
-          labelEditable
-          onLabelChange={(v) => onLabelChange('label3', v)}
+          // labelEditable
+          // onLabelChange={(v) => onLabelChange('label3', v)}
           type="number"
           min={0}
           step="0.01"

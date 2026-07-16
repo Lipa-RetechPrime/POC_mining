@@ -1,6 +1,7 @@
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { RadioGroup } from '../ui/RadioGroup'
+import { MaterialIcon } from '../ui/MaterialIcon'
 import { Select } from '../ui/Select'
 import { computeAutomaticValue } from '../../utils/calculations'
 import { availablePhaseTypes, FALLBACK_PHASE_TYPES } from '../../utils/phaseTypes'
@@ -55,15 +56,15 @@ export function PhaseCard({
 
   const removeBtn = (
     <div className="flex h-9 shrink-0 items-center justify-center">
-      <Button
-        variant="danger"
+      <button
+        // variant="danger"
         aria-label="Remove phase"
         disabled={!canRemove}
         onClick={onRemove}
-        className="!h-7 !w-7"
+        // className="!h-7 !w-7"
       >
-        ×
-      </Button>
+        <MaterialIcon name="cancel" size={20} className="text-[--color-portal-purple]" /> 
+      </button>
     </div>
   )
 
@@ -83,46 +84,42 @@ export function PhaseCard({
       </div>
 
       {isAuto ? (
-        <>
-          <div className="flex min-w-0 items-start gap-2">
-            <div className="min-w-0 flex-1">{phaseSelect}</div>
-            {removeBtn}
-          </div>
-          <div className="grid min-w-0 grid-cols-2 gap-2">
-            <Input
-              className="min-w-0"
-              type="number"
-              min={0}
-              max={1}
-              step="0.01"
-              placeholder="0.20"
-              suffix="%"
-              aria-label="Percentage share (decimal, e.g. 0.20 for 20%)"
-              value={phase.percentage ?? ''}
-              error={errors.percentage}
-              onChange={(e) =>
-                onChange({
-                  percentage: e.target.value === '' ? null : Number(e.target.value),
-                })
-              }
-            />
-            <Input
-              className="min-w-0"
-              type="text"
-              inputMode="decimal"
-              readOnly
-              tabIndex={-1}
-              aria-readonly="true"
-              aria-label="Calculated phase value"
-              title="Calculated as Amount × percentage"
-              value={
-                calculatedValue !== null && calculatedValue !== undefined
-                  ? calculatedValue.toFixed(2)
-                  : '0.00'
-              }
-            />
-          </div>
-        </>
+        <div className="grid min-w-0 grid-cols-[minmax(7.25rem,1.1fr)_minmax(4.5rem,0.75fr)_minmax(4.5rem,0.75fr)_1.75rem] items-start gap-2">
+          {phaseSelect}
+          <Input
+            className="min-w-0"
+            type="number"
+            min={0}
+            max={100}
+            step="0.1"
+            placeholder="20"
+            suffix="%"
+            aria-label="Percentage share (e.g. 20 for 20%)"
+            value={phase.percentage ?? ''}
+            error={errors.percentage}
+            onChange={(e) =>
+              onChange({
+                percentage: e.target.value === '' ? null : Number(e.target.value),
+              })
+            }
+          />
+          <Input
+            className="min-w-0"
+            type="text"
+            inputMode="decimal"
+            readOnly
+            tabIndex={-1}
+            aria-readonly="true"
+            aria-label="Calculated phase value"
+            title="Calculated as Amount × percentage ÷ 100"
+            value={
+              calculatedValue !== null && calculatedValue !== undefined
+                ? calculatedValue.toFixed(2)
+                : '0.00'
+            }
+          />
+          {removeBtn}
+        </div>
       ) : (
         <div className="grid min-w-0 grid-cols-[minmax(7.25rem,1.15fr)_minmax(4.5rem,0.85fr)_1.75rem] items-start gap-2">
           {phaseSelect}

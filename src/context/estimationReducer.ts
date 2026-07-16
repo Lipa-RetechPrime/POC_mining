@@ -141,6 +141,9 @@ export function estimationReducer(state: EstimationState, action: EstimationActi
     case 'SET_ACTIVE_ENTITY':
       return {
         ...state,
+        errors: {},
+        status: 'idle',
+        statusMessage: '',
         estimation: {
           ...state.estimation,
           blocks: state.estimation.blocks.map((b) =>

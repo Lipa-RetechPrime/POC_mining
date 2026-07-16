@@ -8,22 +8,24 @@ export function computeAmount(
   return roundMoney(qrts * unitCost)
 }
 
+/** `percentage` is on a 0–100 scale (e.g. 20 means 20%). */
 export function computeAutomaticValue(amount: number, percentage: number): number {
-  return roundMoney(amount * percentage)
+  return roundMoney((amount * percentage) / 100)
 }
 
 export function roundMoney(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100
 }
 
-export const PERCENT_SUM_EPSILON = 0.001
+export const PERCENT_SUM_EPSILON = 0.1
 export const MONEY_SUM_EPSILON = 0.01
 
-export function automaticPercentagesSumToOne(
+/** True when percentages (0–100 scale) sum to 100%. */
+export function automaticPercentagesSumTo100(
   percentages: Array<number | null | undefined>,
 ): boolean {
   const sum = percentages.reduce<number>((acc, p) => acc + (typeof p === 'number' ? p : 0), 0)
-  return Math.abs(sum - 1) <= PERCENT_SUM_EPSILON
+  return Math.abs(sum - 100) <= PERCENT_SUM_EPSILON
 }
 
 /** Effective Lakhs contribution of a phase for amount-sum checks. */

@@ -50,11 +50,11 @@ export function Modal({
           </h2>
           <button
             type="button"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-portal-muted hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-portal-purple"
+            // className="inline-flex h-8 w-8 items-center justify-center rounded-full text-portal-muted hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-portal-purple"
             aria-label="Close"
             onClick={onClose}
           >
-            <MaterialIcon name="close" size={20} />
+            <MaterialIcon name="cancel" size={20} className="text-[--color-portal-purple]" />
           </button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>

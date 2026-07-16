@@ -18,38 +18,47 @@ export const handlers = [
     return HttpResponse.json(list)
   }),
   http.get('/api/master/phase-types', () => HttpResponse.json(phaseTypes)),
-  http.get('/api/estimations', () => HttpResponse.json([...store.values()])),
-  http.get('/api/estimations/:id', ({ params }) => {
+  http.get('/api/investments/getall', () => HttpResponse.json([...store.values()])),
+  http.get('/api/investments/get/:id', ({ params }) => {
     const item = store.get(String(params.id))
     if (!item) return HttpResponse.json({ message: 'Not found' }, { status: 404 })
     return HttpResponse.json(item)
   }),
-  http.post('/api/estimations', async ({ request }) => {
-    const body = (await request.json()) as Estimation
-    const id = `est-${crypto.randomUUID()}`
-    const now = new Date().toISOString()
-    const created: Estimation = { ...body, id, createdAt: now, updatedAt: now }
-    store.set(id, created)
-    return HttpResponse.json(created, { status: 201 })
+  http.post('/api/investments/create', async () => {
+    const mine_id = crypto.randomUUID()
+    return HttpResponse.json(
+      {
+        success: true,
+        statusCode: 201,
+        message: 'Initialized and saved spreadsheet rows successfully.',
+        data: [{ mine_id, cost_item_id: crypto.randomUUID() }],
+      },
+      { status: 201 },
+    )
   }),
-  http.put('/api/estimations/:id', async ({ params, request }) => {
-    const id = String(params.id)
-    if (!store.has(id)) return HttpResponse.json({ message: 'Not found' }, { status: 404 })
-    const body = (await request.json()) as Estimation
-    const updated: Estimation = {
-      ...body,
-      id,
-      updatedAt: new Date().toISOString(),
-      createdAt: store.get(id)?.createdAt,
-    }
-    store.set(id, updated)
-    return HttpResponse.json(updated)
+  http.put('/api/investments/update', async () => {
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Spreadsheet rows and relational values synchronized successfully.',
+    })
   }),
-  http.delete('/api/estimations/:id', ({ params }) => {
-    const id = String(params.id)
-    if (!store.has(id)) return HttpResponse.json({ message: 'Not found' }, { status: 404 })
-    store.delete(id)
+  http.delete('/api/investments/delete/:id', () => {
     return new HttpResponse(null, { status: 204 })
+  }),
+  http.delete('/api/investments/mine-delete', async () => {
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Mine investment deleted successfully.',
+    })
+  }),
+  http.delete('/api/investments/cost-item-delete', async () => {
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Cost item deleted successfully.',
+    })
   }),
 ]
 

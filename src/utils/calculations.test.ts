@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  automaticPercentagesSumToOne,
+  automaticPercentagesSumTo100,
   computeAmount,
   computeAutomaticValue,
 } from './calculations'
@@ -11,12 +11,14 @@ describe('calculations', () => {
     expect(computeAmount(10, 3)).toBe(30)
   })
 
-  it('computes automatic value from decimal percentage', () => {
-    expect(computeAutomaticValue(100, 0.2)).toBe(20)
+  it('computes automatic value from percent (0–100 scale)', () => {
+    expect(computeAutomaticValue(100, 20)).toBe(20)
+    expect(computeAutomaticValue(100, 6.8)).toBe(6.8)
   })
 
-  it('sums automatic percentages to one', () => {
-    expect(automaticPercentagesSumToOne([0.2, 0.8])).toBe(true)
-    expect(automaticPercentagesSumToOne([0.2, 0.3])).toBe(false)
+  it('sums automatic percentages to 100', () => {
+    expect(automaticPercentagesSumTo100([20, 80])).toBe(true)
+    expect(automaticPercentagesSumTo100([2, 5, 6.8])).toBe(false)
+    expect(automaticPercentagesSumTo100([20, 30])).toBe(false)
   })
 })

@@ -118,16 +118,20 @@ export function EstimationBlockView({
   siteSubtitle,
   showSubmit,
   onSubmit,
+  onCancel,
   submitting,
   statusMessage,
+  isEditing,
 }: {
   block: Block
   appendixLabel: string
   siteSubtitle: string
   showSubmit?: boolean
   onSubmit?: () => void
+  onCancel?: () => void
   submitting?: boolean
   statusMessage?: string
+  isEditing?: boolean
 }) {
   const dispatch = useEstimationDispatch()
   const tab =
@@ -135,7 +139,7 @@ export function EstimationBlockView({
   if (!tab) return null
 
   return (
-    <article className="mb-5 rounded-card bg-white px-6 py-7 shadow-card sm:px-8 sm:py-8">
+    <article className="mb-5 rounded-card bg-white px-6 py-7 sm:px-8 sm:py-8">
       <EstimationBlockHeader
         sectorName={block.sectorName}
         appendixLabel={appendixLabel}
@@ -165,8 +169,11 @@ export function EstimationBlockView({
         showSubmit={showSubmit}
         submitting={submitting}
         statusMessage={statusMessage}
+        isEditing={isEditing}
         onSubmit={onSubmit}
+        onCancel={onCancel}
         onAddStep={() =>
+          !submitting &&
           dispatch({ type: 'ADD_STEP', blockId: block.id, entityId: tab.entityId })
         }
       />

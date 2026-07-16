@@ -5,17 +5,25 @@ export function CardFooter({
   stepCount,
   onAddStep,
   onSubmit,
+  onCancel,
   submitting,
   statusMessage,
   showSubmit,
+  isEditing,
 }: {
   stepCount: number
   onAddStep: () => void
   onSubmit?: () => void
+  onCancel?: () => void
   submitting?: boolean
   statusMessage?: string
   showSubmit?: boolean
+  /** When true, primary action shows Update instead of Submit. */
+  isEditing?: boolean
 }) {
+  const primaryLabel = isEditing ? 'Update' : 'Submit'
+  const primaryBusy = isEditing ? 'Updating…' : 'Submitting…'
+
   return (
     <footer className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-portal-border pt-6">
       <span className="inline-flex items-center gap-1.5 rounded-full bg-portal-purple-soft px-3.5 py-1.5 text-[13px] font-semibold text-portal-purple-text">
@@ -29,12 +37,17 @@ export function CardFooter({
             {statusMessage}
           </span>
         ) : null}
-        <Button variant="secondary" onClick={onAddStep}>
+        {onCancel ? (
+          <Button variant="ghost" onClick={onCancel} disabled={submitting}>
+            Cancel
+          </Button>
+        ) : null}
+        <Button variant="secondary" onClick={onAddStep} disabled={submitting}>
           + Add Cost Item
         </Button>
         {showSubmit && onSubmit ? (
           <Button variant="primary" disabled={submitting} onClick={onSubmit}>
-            {submitting ? 'Submitting…' : 'Submit'}
+            {submitting ? primaryBusy : primaryLabel}
           </Button>
         ) : null}
       </div>

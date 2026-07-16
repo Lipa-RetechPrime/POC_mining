@@ -43,6 +43,8 @@ export interface EstimationBlock {
 
 export interface Estimation {
   id?: string
+  /** Backend mine identifier used by investment create / update / delete APIs. */
+  mine_id?: string
   siteSubtitle: string
   appendixLabel: string
   blocks: EstimationBlock[]

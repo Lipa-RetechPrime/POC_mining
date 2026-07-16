@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PortalShell } from './components/layout/PortalShell'
 import { EstimationBlockView } from './components/estimation/EstimationBlock'
-import { EstimationList } from './components/estimation/EstimationList'
+import { CostItemsTable } from './components/estimation/CostItemsTable'
+import { EmptyEstimationState } from './components/estimation/EmptyEstimationState'
 import {
   EstimationProvider,
   useEstimationDispatch,
@@ -18,62 +19,110 @@ const DEFAULT_SECTOR = {
   name: 'Residential buildings',
 }
 
+const EMPTY_ESTIMATION: Estimation = {
+  siteSubtitle: 'Chuperbhita Simlong OCP',
+  appendixLabel: 'APPENDIX A 2.2',
+  blocks: [],
+}
+
+type PageMode = 'form' | 'table'
+
 function EstimationPage({ phaseTypes }: { phaseTypes: PhaseTypeMaster[] }) {
   const { estimation, status, statusMessage } = useEstimationState()
   const dispatch = useEstimationDispatch()
   const { submit, submitting } = useSubmitEstimation()
   const { items, refresh, open, remove } = useEstimationList()
+  const [pageMode, setPageMode] = useState<PageMode>('form')
+  const bootstrappedTable = useRef(false)
 
   useEffect(() => {
     dispatch({ type: 'SET_PHASE_TYPES', phaseTypes })
   }, [dispatch, phaseTypes])
 
+  // After first list load, show the table when saved estimations already exist.
   useEffect(() => {
-    if (status === 'saved') void refresh()
+    if (bootstrappedTable.current) return
+    if (items.length > 0) {
+      setPageMode('table')
+      bootstrappedTable.current = true
+    }
+  }, [items])
+
+  // Successful submit → refresh list and switch to table view.
+  useEffect(() => {
+    if (status === 'saved') {
+      void refresh()
+      setPageMode('table')
+      bootstrappedTable.current = true
+    }
   }, [status, refresh])
 
-  async function handleAddEstimation() {
+  // All saved estimations removed → return to empty landing.
+  useEffect(() => {
+    if (items.length === 0 && bootstrappedTable.current) {
+      dispatch({ type: 'SET_ESTIMATION', payload: EMPTY_ESTIMATION })
+      setPageMode('form')
+    }
+  }, [items.length, dispatch])
+
+  async function startNewEstimation() {
     const entities = await getEntities(DEFAULT_SECTOR.id)
     dispatch({
-      type: 'ADD_BLOCK',
-      sectorId: DEFAULT_SECTOR.id,
-      sectorName: DEFAULT_SECTOR.name,
-      entities,
+      type: 'SET_ESTIMATION',
+      payload: createEmptyEstimation(DEFAULT_SECTOR.id, DEFAULT_SECTOR.name, entities),
     })
+    setPageMode('form')
+  }
+
+  async function handleAddEstimation() {
+    await startNewEstimation()
+  }
+
+  async function handleEdit(id: string) {
+    await open(id)
+    setPageMode('form')
+  }
+
+  function handleCancel() {
+    setPageMode('table')
   }
 
   const lastBlockId = estimation.blocks[estimation.blocks.length - 1]?.id
+  const isEditing = Boolean(estimation.id)
+  const showCancel = pageMode === 'form' && items.length > 0
+  const isWorkingOnForm = pageMode === 'form' && estimation.blocks.length > 0
+  const showEmptyState = items.length === 0 && !isWorkingOnForm
 
   return (
-    <PortalShell
-      onAddEstimation={() => void handleAddEstimation()}
-      listSlot={
-        items.length > 0 ? (
-          <EstimationList
-            items={items}
-            onOpen={(id) => void open(id)}
-            onDelete={(id) => void remove(id)}
-          />
-        ) : null
-      }
-    >
-      {estimation.blocks.map((block) => (
-        <EstimationBlockView
-          key={block.id}
-          block={block}
-          appendixLabel={estimation.appendixLabel}
-          siteSubtitle={estimation.siteSubtitle}
-          showSubmit={block.id === lastBlockId}
-          submitting={submitting}
-          statusMessage={statusMessage}
-          onSubmit={() => void submit()}
+    <PortalShell>
+      {showEmptyState ? (
+        <EmptyEstimationState onAdd={() => void handleAddEstimation()} />
+      ) : pageMode === 'table' ? (
+        <CostItemsTable
+          items={items}
+          phaseTypes={phaseTypes}
+          onEdit={(id) => void handleEdit(id)}
+          onDelete={(id) => remove(id)}
+          onChanged={async () => {
+            await refresh()
+          }}
         />
-      ))}
-      {estimation.blocks.length === 0 ? (
-        <p className="rounded-2xl bg-white p-8 text-center text-gray-500 shadow-card">
-          No estimation blocks yet. Click &quot;+ Add New Cost Estimation&quot; to begin.
-        </p>
-      ) : null}
+      ) : (
+        estimation.blocks.map((block) => (
+          <EstimationBlockView
+            key={block.id}
+            block={block}
+            appendixLabel={estimation.appendixLabel}
+            siteSubtitle={estimation.siteSubtitle}
+            showSubmit={block.id === lastBlockId}
+            submitting={submitting}
+            statusMessage={statusMessage}
+            isEditing={isEditing}
+            onSubmit={() => void submit()}
+            onCancel={showCancel ? handleCancel : undefined}
+          />
+        ))
+      )}
     </PortalShell>
   )
 }
@@ -87,12 +136,9 @@ export default function App() {
     void (async () => {
       try {
         await getSectors()
-        const [entities, types] = await Promise.all([
-          getEntities(DEFAULT_SECTOR.id),
-          getPhaseTypes(),
-        ])
+        const types = await getPhaseTypes()
         setPhaseTypes(types)
-        setInitial(createEmptyEstimation(DEFAULT_SECTOR.id, DEFAULT_SECTOR.name, entities))
+        setInitial(EMPTY_ESTIMATION)
       } catch {
         setError('Failed to load master data')
       }

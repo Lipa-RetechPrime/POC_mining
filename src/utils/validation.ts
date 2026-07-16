@@ -1,5 +1,5 @@
 import {
-  automaticPercentagesSumToOne,
+  automaticPercentagesSumTo100,
   phaseValuesSumToAmount,
   resolvePhaseValue,
 } from './calculations'
@@ -31,9 +31,9 @@ export function validatePhase(
     }
   } else {
     if (phase.percentage === null || Number.isNaN(phase.percentage)) {
-      errors[base('percentage')] = 'Enter a percentage (e.g. 0.20)'
-    } else if (phase.percentage < 0 || phase.percentage > 1) {
-      errors[base('percentage')] = 'Percentage must be between 0 and 1'
+      errors[base('percentage')] = 'Enter a percentage (e.g. 20)'
+    } else if (phase.percentage < 0 || phase.percentage > 100) {
+      errors[base('percentage')] = 'Percentage must be between 0 and 100'
     }
   }
   void amount
@@ -68,7 +68,7 @@ export function validateStep(
   const allAutomatic =
     step.phases.length > 0 && step.phases.every((p) => p.calculationMode === 'automatic')
   if (allAutomatic) {
-    if (!automaticPercentagesSumToOne(step.phases.map((p) => p.percentage))) {
+    if (!automaticPercentagesSumTo100(step.phases.map((p) => p.percentage))) {
       errors[stepKey(blockId, entityId, step.id, 'percentSum')] =
         'Phase percentages must sum to 100%'
     }
@@ -90,12 +90,13 @@ export function validateBlock(block: EstimationBlock, errors: FieldErrors): void
   if (!block.activeEntityId && block.entityTabs.length > 0) {
     errors[`${block.id}.activeEntityId`] = 'Select an entity'
   }
-  for (const tab of block.entityTabs) {
-    if (tab.steps.length === 0) {
-      errors[`${block.id}.${tab.entityId}.steps`] = 'Add at least one step'
+  const activeTab = block.entityTabs.find((t) => t.entityId === block.activeEntityId)
+  if (activeTab) {
+    if (activeTab.steps.length === 0) {
+      errors[`${block.id}.${activeTab.entityId}.steps`] = 'Add at least one step'
     }
-    for (const step of tab.steps) {
-      validateStep(step, errors, block.id, tab.entityId)
+    for (const step of activeTab.steps) {
+      validateStep(step, errors, block.id, activeTab.entityId)
     }
   }
 }
