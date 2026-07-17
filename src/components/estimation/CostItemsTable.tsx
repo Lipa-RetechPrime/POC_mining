@@ -35,9 +35,27 @@ function formatNum(value: number | null | undefined): string {
   return value.toFixed(2)
 }
 
-function phaseValueForType(phases: Phase[], phaseType: string): number | null {
+function formatPercent(value: number): string {
+  // Drop trailing zeros for cleaner table cells (20, 33.5, 55.5556).
+  const rounded = Math.round(value * 1e4) / 1e4
+  return `${rounded}%`
+}
+
+function formatPhaseCell(phases: Phase[], phaseType: string, amount: number): string {
   const match = phases.find((p) => p.phaseType === phaseType)
-  return match?.value ?? null
+  if (!match) return '—'
+
+  if (match.calculationMode === 'automatic') {
+    let percentage = match.percentage
+    if (percentage == null && match.value != null && amount > 0) {
+      percentage = Math.round((match.value / amount) * 1e6) / 1e4
+    }
+    const valueText = formatNum(match.value)
+    if (percentage == null) return valueText
+    return `${valueText} (${formatPercent(percentage)})`
+  }
+
+  return formatNum(match.value)
 }
 
 /** Unique phase types used by steps in an entity tab, in first-seen order. */
@@ -131,7 +149,7 @@ function EntityCostTable({
                     key={phaseType}
                     className="px-3 py-3 text-right tabular-nums text-gray-700"
                   >
-                    {formatNum(phaseValueForType(step.phases, phaseType))}
+                    {formatPhaseCell(step.phases, phaseType, step.amount)}
                   </td>
                 ))}
                 <td className="px-4 py-3 sm:px-5">
