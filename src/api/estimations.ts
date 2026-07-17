@@ -224,23 +224,62 @@ function estimationHasCostItems(estimation: Estimation): boolean {
   )
 }
 
-function mapPhasingToPhase(phasing: InvestmentPhasingDto): Phase {
+/** API persists phase `value` only; reverse-derive % for automatic edit fields. */
+function percentageFromValue(value: number | null, amount: number): number | null {
+  if (value == null || Number.isNaN(value) || !(amount > 0)) return null
+  // Keep enough precision so Amount × % ÷ 100 round-trips to the stored value.
+  return Math.round((value / amount) * 1e6) / 1e4
+}
+
+function mapPhasingToPhase(phasing: InvestmentPhasingDto, amount: number): Phase {
   const calculationMode: CalculationMode =
     phasing.calculation_mode === 'calculated' ? 'automatic' : 'manual'
+  const value = phasing.value ?? null
   return {
     id: createId('ph'),
     phaseType: phasing.phase_name || '',
     calculationMode,
-    value: phasing.value ?? null,
-    percentage: null,
+    value,
+    percentage:
+      calculationMode === 'automatic' ? percentageFromValue(value, amount) : null,
+  }
+}
+
+/** Backfill missing automatic % from stored value (e.g. stale local cache). */
+function withDerivedAutomaticPercentages(estimation: Estimation): Estimation {
+  return {
+    ...estimation,
+    blocks: estimation.blocks.map((block) => ({
+      ...block,
+      entityTabs: block.entityTabs.map((tab) => ({
+        ...tab,
+        steps: tab.steps.map((step) => ({
+          ...step,
+          phases: step.phases.map((phase) => {
+            if (
+              phase.calculationMode !== 'automatic' ||
+              phase.percentage != null ||
+              phase.value == null
+            ) {
+              return phase
+            }
+            return {
+              ...phase,
+              percentage: percentageFromValue(phase.value, step.amount),
+            }
+          }),
+        })),
+      })),
+    })),
   }
 }
 
 function mapCostItemToStep(costItem: InvestmentCostItemDto): Step {
   const [input1, input2, input3] = costItem.inputs
+  const amount = costItem.amount_value ?? 0
   const phases =
     costItem.phasing.length > 0
-      ? costItem.phasing.map(mapPhasingToPhase)
+      ? costItem.phasing.map((phasing) => mapPhasingToPhase(phasing, amount))
       : [
           {
             id: createId('ph'),
@@ -261,7 +300,7 @@ function mapCostItemToStep(costItem: InvestmentCostItemDto): Step {
     manpower: input1?.value ?? null,
     qrts: input2?.value ?? null,
     unitCost: input3?.value ?? null,
-    amount: costItem.amount_value ?? 0,
+    amount,
     phases,
     phasePageIndex: 0,
   }
@@ -332,18 +371,20 @@ export async function listEstimations(): Promise<Estimation[]> {
   // (with local edits), otherwise show everything in the local cache.
   if (remote.length > 0) {
     return remote.map((estimation) =>
-      estimation.id && store.has(estimation.id) ? store.get(estimation.id)! : estimation,
+      withDerivedAutomaticPercentages(
+        estimation.id && store.has(estimation.id) ? store.get(estimation.id)! : estimation,
+      ),
     )
   }
 
-  return Array.from(store.values())
+  return Array.from(store.values()).map(withDerivedAutomaticPercentages)
 }
 
 export async function getEstimation(id: string): Promise<Estimation> {
   const store = getLocalStore()
   const item = store.get(id)
   if (!item) throw new Error('Estimation not found')
-  return item
+  return withDerivedAutomaticPercentages(item)
 }
 
 export async function createEstimation(body: Estimation): Promise<Estimation> {
