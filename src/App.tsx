@@ -75,6 +75,12 @@ function EstimationPage({ phaseTypes }: { phaseTypes: PhaseTypeMaster[] }) {
   }
 
   async function handleAddEstimation() {
+    // Existing data → stay on that table; add rows via "+ Add Cost Item".
+    if (items.length > 0) {
+      setPageMode('table')
+      bootstrappedTable.current = true
+      return
+    }
     await startNewEstimation()
   }
 

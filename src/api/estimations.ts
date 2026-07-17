@@ -1,5 +1,6 @@
 import { api } from './client'
-import type { Estimation, Step } from '../types/estimation'
+import { createId } from '../utils/factories'
+import type { CalculationMode, Estimation, Phase, Step } from '../types/estimation'
 
 /** True when a step has user-entered content (not just the empty factory default). */
 export function isStepPopulated(step: Step): boolean {
@@ -97,7 +98,10 @@ type ApiResponse = {
   data?: Array<{ mine_id?: string; cost_item_id?: string }>
 }
 
-function assertApiSuccess(response: ApiResponse, fallbackMessage: string) {
+function assertApiSuccess(
+  response: { success?: boolean; message?: string },
+  fallbackMessage: string,
+) {
   if (response.success === false) {
     throw new Error(response.message || fallbackMessage)
   }
@@ -117,6 +121,7 @@ export function mapEstimationToDto(estimation: Estimation, mode: MapMode = 'upda
     return {
       entity_name: tab.entityCode,
       costItems: tab.steps.filter(isStepPopulated).map((step) => {
+        // node_name is dynamic (user-editable labels), not a fixed vocabulary.
         const base = {
           name: step.details || 'Untitled Cost Item',
           inputs: [
@@ -157,8 +162,180 @@ export function mapEstimationToDto(estimation: Estimation, mode: MapMode = 'upda
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/* List API (load existing estimations from the database)                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Shape of a single investment row returned by
+ * `GET /investments/get-all-list` (no request body).
+ *
+ * `inputs` is dynamic: `{ node_name, value }[]` in positional order
+ * (0 → label1, 1 → label2, 2 → label3). `node_name` is whatever the user typed.
+ */
+export type InvestmentInputDto = {
+  node_name: string
+  value: number
+}
+
+export type InvestmentPhasingDto = {
+  phase_name: string
+  value: number
+  calculation_mode: 'manual' | 'calculated'
+}
+
+export type InvestmentCostItemDto = {
+  cost_item_id: string
+  name: string
+  inputs: InvestmentInputDto[]
+  amount_value: number
+  phasing: InvestmentPhasingDto[]
+}
+
+export type InvestmentEntityDto = {
+  entity_id?: string
+  entity_name: string
+  costItems: InvestmentCostItemDto[]
+}
+
+export type InvestmentDto = {
+  mine_id: string
+  mine_name: string
+  appendix_label?: string
+  function_master_id: string
+  function_name: string
+  entities: InvestmentEntityDto[]
+}
+
+export type InvestmentListResponse = {
+  success?: boolean
+  statusCode?: number
+  message?: string
+  data?: InvestmentDto[]
+}
+
+function entityIdFromName(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, '-')
+}
+
+function estimationHasCostItems(estimation: Estimation): boolean {
+  return estimation.blocks.some((block) =>
+    block.entityTabs.some((tab) => tab.steps.some(isStepPopulated)),
+  )
+}
+
+function mapPhasingToPhase(phasing: InvestmentPhasingDto): Phase {
+  const calculationMode: CalculationMode =
+    phasing.calculation_mode === 'calculated' ? 'automatic' : 'manual'
+  return {
+    id: createId('ph'),
+    phaseType: phasing.phase_name || '',
+    calculationMode,
+    value: phasing.value ?? null,
+    percentage: null,
+  }
+}
+
+function mapCostItemToStep(costItem: InvestmentCostItemDto): Step {
+  const [input1, input2, input3] = costItem.inputs
+  const phases =
+    costItem.phasing.length > 0
+      ? costItem.phasing.map(mapPhasingToPhase)
+      : [
+          {
+            id: createId('ph'),
+            phaseType: '',
+            calculationMode: 'manual' as CalculationMode,
+            value: null,
+            percentage: null,
+          },
+        ]
+  return {
+    id: costItem.cost_item_id || createId('step'),
+    details: costItem.name || '',
+    fieldLabels: {
+      label1: input1?.node_name || 'Label 1',
+      label2: input2?.node_name || 'Label 2',
+      label3: input3?.node_name || 'Label 3',
+    },
+    manpower: input1?.value ?? null,
+    qrts: input2?.value ?? null,
+    unitCost: input3?.value ?? null,
+    amount: costItem.amount_value ?? 0,
+    phases,
+    phasePageIndex: 0,
+  }
+}
+
+/** Reverse of {@link mapEstimationToDto}: backend investment row → frontend Estimation. */
+export function mapDtoToEstimation(dto: InvestmentDto): Estimation {
+  const entityTabs = dto.entities.map((entity) => {
+    const steps = entity.costItems.map(mapCostItemToStep)
+    return {
+      entityId: entity.entity_id || entityIdFromName(entity.entity_name),
+      entityCode: entity.entity_name,
+      steps,
+      currentStepIndex: Math.max(0, steps.length - 1),
+    }
+  })
+
+  return {
+    id: dto.mine_id,
+    mine_id: dto.mine_id,
+    siteSubtitle: dto.mine_name || 'Chuperbhita Simlong OCP',
+    appendixLabel: dto.appendix_label || 'APPENDIX A 2.2',
+    blocks: [
+      {
+        id: dto.function_master_id,
+        sectorId: entityIdFromName(dto.function_name),
+        sectorName: dto.function_name,
+        activeEntityId: entityTabs[0]?.entityId ?? '',
+        entityTabs,
+      },
+    ],
+  }
+}
+
+/** Legacy demo mine id — drop from local cache if still present. */
+const LEGACY_DUMMY_MINE_ID = '11111111-1111-4111-8111-111111111111'
+
+/** Fetch existing estimations from `GET /investments/get-all-list`. */
+export async function fetchInvestments(): Promise<Estimation[]> {
+  try {
+    // GET — no request body.
+    const { data } = await api.get<InvestmentListResponse>('/investments/get-all-list')
+    assertApiSuccess(data, 'Failed to load estimations')
+    return (data.data ?? []).map(mapDtoToEstimation)
+  } catch {
+    // List endpoint unreachable — fall back to local cache.
+    return []
+  }
+}
+
 export async function listEstimations(): Promise<Estimation[]> {
   const store = getLocalStore()
+  const remote = await fetchInvestments()
+
+  for (const estimation of remote) {
+    if (!estimation.id) continue
+    const local = store.get(estimation.id)
+    // Seed from DB when missing, or when local row has no cost items (stale cache).
+    if (!local || !estimationHasCostItems(local)) {
+      store.set(estimation.id, estimation)
+    }
+  }
+
+  store.delete(LEGACY_DUMMY_MINE_ID)
+  saveLocalStore(store)
+
+  // Prefer real local/remote data. When remote list exists, show those rows
+  // (with local edits), otherwise show everything in the local cache.
+  if (remote.length > 0) {
+    return remote.map((estimation) =>
+      estimation.id && store.has(estimation.id) ? store.get(estimation.id)! : estimation,
+    )
+  }
+
   return Array.from(store.values())
 }
 
@@ -338,4 +515,77 @@ export async function removeCostItemFromEstimation(
   store.set(estimationId, saved)
   saveLocalStore(store)
   return saved
+}
+
+function filenameFromContentDisposition(header: string | undefined): string | null {
+  if (!header) return null
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(header)
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim())
+    } catch {
+      return utf8Match[1].trim()
+    }
+  }
+  const plainMatch = /filename="?([^";]+)"?/i.exec(header)
+  return plainMatch?.[1]?.trim() || null
+}
+
+async function readAxiosErrorMessage(error: unknown): Promise<string> {
+  if (!error || typeof error !== 'object' || !('response' in error)) {
+    return 'Failed to download Excel. Please try again.'
+  }
+  const response = (error as { response?: { status?: number; data?: unknown } }).response
+  const data = response?.data
+  if (data instanceof Blob) {
+    try {
+      const text = await data.text()
+      const parsed = JSON.parse(text) as { message?: string }
+      if (parsed.message) return parsed.message
+    } catch {
+      // ignore parse errors
+    }
+  } else if (data && typeof data === 'object' && 'message' in data) {
+    const message = (data as { message?: string }).message
+    if (message) return message
+  }
+  if (response?.status === 404) {
+    return 'Mine not found for this estimation. Create/save it on the server first, then download.'
+  }
+  return 'Failed to download Excel. Please try again.'
+}
+
+/** POST /investments/download-excel with mine_id and trigger a browser file save. */
+export async function downloadEstimationExcel(mineId: string): Promise<void> {
+  if (!mineId) {
+    throw new Error('Estimation is missing mine_id')
+  }
+  if (mineId === LEGACY_DUMMY_MINE_ID) {
+    throw new Error(
+      'This estimation is demo data and is not on the server. Save a real estimation first, then download.',
+    )
+  }
+
+  try {
+    const response = await api.post<Blob>(
+      '/investments/download-excel',
+      { mine_id: mineId },
+      { responseType: 'blob' },
+    )
+
+    const filename =
+      filenameFromContentDisposition(response.headers['content-disposition']) ||
+      `investment-${mineId}.xlsx`
+
+    const url = URL.createObjectURL(response.data)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = filename
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    throw new Error(await readAxiosErrorMessage(error))
+  }
 }

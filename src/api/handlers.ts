@@ -1,28 +1,18 @@
 import { http, HttpResponse } from 'msw'
 import type { Estimation } from '../types/estimation'
-import { buildPhaseTypeCatalog } from '../utils/phaseTypes'
 
 const store = new Map<string, Estimation>()
 
-const sectors = [{ id: 'residential-buildings', name: 'Residential buildings' }]
-const entities = [
-  { id: 'ecl', code: 'ECL', sectorId: 'residential-buildings' },
-  { id: 'mdo', code: 'MDO', sectorId: 'residential-buildings' },
-]
-const phaseTypes = buildPhaseTypeCatalog()
-
 export const handlers = [
-  http.get('/api/master/sectors', () => HttpResponse.json(sectors)),
-  http.get('/api/master/sectors/:sectorId/entities', ({ params }) => {
-    const list = entities.filter((e) => e.sectorId === params.sectorId)
-    return HttpResponse.json(list)
-  }),
-  http.get('/api/master/phase-types', () => HttpResponse.json(phaseTypes)),
-  http.get('/api/investments/getall', () => HttpResponse.json([...store.values()])),
-  http.get('/api/investments/get/:id', ({ params }) => {
-    const item = store.get(String(params.id))
-    if (!item) return HttpResponse.json({ message: 'Not found' }, { status: 404 })
-    return HttpResponse.json(item)
+  // GET /investments/get-all-list — no request body.
+  // Empty in tests so create → list still works against the local store.
+  http.get('/api/investments/get-all-list', () => {
+    return HttpResponse.json({
+      success: true,
+      statusCode: 200,
+      message: 'Fetched mine investments successfully.',
+      data: [],
+    })
   }),
   http.post('/api/investments/create', async () => {
     const mine_id = crypto.randomUUID()
@@ -58,6 +48,19 @@ export const handlers = [
       success: true,
       statusCode: 200,
       message: 'Cost item deleted successfully.',
+    })
+  }),
+  http.post('/api/investments/download-excel', async ({ request }) => {
+    const body = (await request.json()) as { mine_id?: string }
+    const mineId = body.mine_id || 'unknown'
+    const content = `Mine investment export for ${mineId}`
+    return new HttpResponse(content, {
+      status: 200,
+      headers: {
+        'Content-Type':
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="investment-${mineId}.xlsx"`,
+      },
     })
   }),
 ]

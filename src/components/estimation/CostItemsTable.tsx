@@ -8,6 +8,7 @@ import { CostItemsDraftForm } from './CostItemsDraftForm'
 import { AddCostItemModal } from './AddCostItemModal'
 import {
   addCostItemsToEstimation,
+  downloadEstimationExcel,
   isStepPopulated,
   removeCostItemFromEstimation,
 } from '../../api/estimations'
@@ -217,6 +218,7 @@ function EstimationTableCard({
   const [saveError, setSaveError] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [downloading, setDownloading] = useState(false)
 
   const activeTab = tabs.find((t) => t.entityId === activeEntityId) ?? tabs[0]
   const populatedSteps = (activeTab?.steps ?? []).filter(isStepPopulated)
@@ -264,6 +266,22 @@ function EstimationTableCard({
     }
   }
 
+  async function handleDownloadExcel() {
+    if (!estimation.mine_id) {
+      setSaveError('Cannot download: estimation is missing mine_id.')
+      return
+    }
+    setDownloading(true)
+    setSaveError(null)
+    try {
+      await downloadEstimationExcel(estimation.mine_id)
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Failed to download Excel. Please try again.')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   const deleteModal =
     pendingDelete?.kind === 'table'
       ? {
@@ -307,6 +325,15 @@ function EstimationTableCard({
         }}
         actions={
           <>
+          <Button
+            variant="secondary"
+            className="!px-3 !py-1.5 !text-xs"
+            onClick={() => void handleDownloadExcel()}
+            disabled={downloading || !estimation.mine_id}
+          >
+            <MaterialIcon name="download" size={14} />
+            {downloading ? 'Downloading…' : 'Download'}
+          </Button>
             <Button
               variant="secondary"
               className="!px-3 !py-1.5 !text-xs"
@@ -318,7 +345,7 @@ function EstimationTableCard({
             </Button>
             <Button
               variant="outline"
-              className="!px-2 !py-1.5 !text-xs text-white border-red-600 hover:text-red-700 bg-red-600 hover:bg-white hover:text-red-600 "
+              className="!px-2 !py-1.5 !text-xs text-red-600 border-red-600 hover:text-red-700 bg-red-600 hover:bg-text-red-100 hover:text-red-600 "
               onClick={() => setPendingDelete({ kind: 'table' })}
               aria-label="Delete estimation"
             >
@@ -341,11 +368,7 @@ function EstimationTableCard({
               {populatedSteps.length}{' '}
               {populatedSteps.length === 1 ? 'Cost Item' : 'Cost Items'}
             </span>
-            {/* <Button variant="secondary" onClick={() => setAddOpen(true)}>
-              + Add Cost Item
-            </Button> */}
-          </div>
-          
+            </div>
         </>
       ) : activeTab ? (
         <CostItemsDraftForm
