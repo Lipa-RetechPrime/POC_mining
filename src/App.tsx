@@ -3,6 +3,9 @@ import { PortalShell } from './components/layout/PortalShell'
 import { EstimationBlockView } from './components/estimation/EstimationBlock'
 import { CostItemsTable } from './components/estimation/CostItemsTable'
 import { EmptyEstimationState } from './components/estimation/EmptyEstimationState'
+import { Button } from './components/ui/Button'
+import { MaterialIcon } from './components/ui/MaterialIcon'
+import { Modal } from './components/ui/Modal'
 import {
   EstimationProvider,
   useEstimationDispatch,
@@ -101,6 +104,28 @@ function EstimationPage({ phaseTypes }: { phaseTypes: PhaseTypeMaster[] }) {
 
   return (
     <PortalShell>
+      {status === 'error' && statusMessage ? (
+        <Modal
+          open
+          title="Unable to submit estimation"
+          onClose={() => dispatch({ type: 'SET_STATUS', status: 'idle' })}
+          backdropClassName="bg-black/30 backdrop-blur-sm"
+          className="max-w-md"
+          footer={
+            <Button
+              variant="primary"
+              onClick={() => dispatch({ type: 'SET_STATUS', status: 'idle' })}
+            >
+              OK
+            </Button>
+          }
+        >
+          <div className="flex items-start gap-3 text-sm text-portal-title" role="alert">
+            <MaterialIcon name="warning" size={24} className="shrink-0 text-amber-500" />
+            <p>{statusMessage}</p>
+          </div>
+        </Modal>
+      ) : null}
       {showEmptyState ? (
         <EmptyEstimationState onAdd={() => void handleAddEstimation()} />
       ) : pageMode === 'table' ? (
@@ -122,7 +147,6 @@ function EstimationPage({ phaseTypes }: { phaseTypes: PhaseTypeMaster[] }) {
             siteSubtitle={estimation.siteSubtitle}
             showSubmit={block.id === lastBlockId}
             submitting={submitting}
-            statusMessage={statusMessage}
             isEditing={isEditing}
             onSubmit={() => void submit()}
             onCancel={showCancel ? handleCancel : undefined}

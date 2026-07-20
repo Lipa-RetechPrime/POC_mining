@@ -6,17 +6,19 @@ import { PageSubmitBar } from './FormFooter'
 import { useSubmitEstimation } from '../../hooks/useSubmitEstimation'
 import { createEmptyEstimation } from '../../utils/factories'
 import { useEstimationState } from '../../context/EstimationContext'
+import { Modal } from '../ui/Modal'
 
 function SubmitHarness() {
   const { submit, submitting } = useSubmitEstimation()
-  const { statusMessage, errors } = useEstimationState()
+  const { status, statusMessage, errors } = useEstimationState()
   return (
     <div>
-      <PageSubmitBar
-        submitting={submitting}
-        statusMessage={statusMessage}
-        onSubmit={() => void submit()}
-      />
+      <PageSubmitBar submitting={submitting} onSubmit={() => void submit()} />
+      {status === 'error' ? (
+        <Modal open title="Unable to submit estimation" onClose={() => undefined}>
+          <p role="alert">{statusMessage}</p>
+        </Modal>
+      ) : null}
       <pre data-testid="error-count">{Object.keys(errors).length}</pre>
     </div>
   )
@@ -37,6 +39,6 @@ describe('EstimationForm submit validation', () => {
 
     await user.click(screen.getByRole('button', { name: 'Submit' }))
     expect(Number(screen.getByTestId('error-count').textContent)).toBeGreaterThan(0)
-    expect(screen.getByRole('status')).toHaveTextContent(/validation errors/i)
+    expect(screen.getByRole('alert')).toHaveTextContent(/validation errors/i)
   })
 })

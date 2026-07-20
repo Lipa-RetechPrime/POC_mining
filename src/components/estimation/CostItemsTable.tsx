@@ -5,7 +5,6 @@ import { Modal } from '../ui/Modal'
 import { EntityTabs } from './EntityTabs'
 import { EstimationBlockHeader } from './EstimationBlockHeader'
 import { CostItemsDraftForm } from './CostItemsDraftForm'
-import { AddCostItemModal } from './AddCostItemModal'
 import {
   addCostItemsToEstimation,
   downloadEstimationExcel,

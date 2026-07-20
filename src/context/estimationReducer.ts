@@ -1,5 +1,6 @@
 import { computeAmount, computeAutomaticValue } from '../utils/calculations'
 import { createEmptyBlock, createEmptyPhase, createEmptyStep } from '../utils/factories'
+import { parsePhaseTypeCode } from '../utils/phaseTypes'
 import type {
   CalculationMode,
   EntityMaster,
@@ -105,6 +106,30 @@ function recomputeStepAmounts(step: import('../types/estimation').Step): void {
   }
 }
 
+function clearErrors(errors: FieldErrors, keys: string[]): FieldErrors {
+  if (!keys.some((key) => key in errors)) return errors
+  const next = { ...errors }
+  for (const key of keys) delete next[key]
+  return next
+}
+
+function clearOutOfOrderPhaseTypes(step: import('../types/estimation').Step): void {
+  const highestIndexByPrefix: Partial<Record<'C' | 'P', number>> = {}
+
+  for (const phase of step.phases) {
+    const parsed = phase.phaseType ? parsePhaseTypeCode(phase.phaseType) : null
+    if (!parsed) continue
+
+    const highestIndex = highestIndexByPrefix[parsed.prefix] ?? 0
+    if (parsed.index < highestIndex) {
+      phase.phaseType = ''
+      continue
+    }
+
+    highestIndexByPrefix[parsed.prefix] = parsed.index
+  }
+}
+
 export function createInitialState(estimation: Estimation): EstimationState {
   return {
     estimation,
@@ -116,7 +141,10 @@ export function createInitialState(estimation: Estimation): EstimationState {
   }
 }
 
-export function estimationReducer(state: EstimationState, action: EstimationAction): EstimationState {
+export function estimationReducer(
+  state: EstimationState,
+  action: EstimationAction,
+): EstimationState {
   switch (action.type) {
     case 'SET_ESTIMATION':
       return { ...state, estimation: action.payload, errors: {}, status: 'idle', statusMessage: '' }
@@ -152,14 +180,19 @@ export function estimationReducer(state: EstimationState, action: EstimationActi
         },
       }
     case 'UPDATE_STEP_FIELD':
-      return mutateStep(state, action.blockId, action.entityId, action.stepId, (step) => {
-        if (action.field === 'details') {
-          step.details = String(action.value)
-        } else {
-          const raw = String(action.value).trim()
-          step[action.field] = raw === '' ? null : Number(raw)
-        }
-      })
+      return {
+        ...mutateStep(state, action.blockId, action.entityId, action.stepId, (step) => {
+          if (action.field === 'details') {
+            step.details = String(action.value)
+          } else {
+            const raw = String(action.value).trim()
+            step[action.field] = raw === '' ? null : Number(raw)
+          }
+        }),
+        errors: clearErrors(state.errors, [
+          `${action.blockId}.${action.entityId}.${action.stepId}.${action.field}`,
+        ]),
+      }
     case 'UPDATE_STEP_FIELD_LABEL':
       return mutateStep(state, action.blockId, action.entityId, action.stepId, (step) => {
         const labels = step.fieldLabels ?? {
@@ -219,9 +252,7 @@ export function estimationReducer(state: EstimationState, action: EstimationActi
             return {
               ...block,
               entityTabs: block.entityTabs.map((tab) =>
-                tab.entityId === action.entityId
-                  ? { ...tab, currentStepIndex: action.index }
-                  : tab,
+                tab.entityId === action.entityId ? { ...tab, currentStepIndex: action.index } : tab,
               ),
             }
           }),
@@ -229,8 +260,7 @@ export function estimationReducer(state: EstimationState, action: EstimationActi
       }
     case 'ADD_PHASE':
       return mutateStep(state, action.blockId, action.entityId, action.stepId, (step) => {
-        const max =
-          state.phaseTypes.length > 0 ? state.phaseTypes.length : 40
+        const max = state.phaseTypes.length > 0 ? state.phaseTypes.length : 40
         if (step.phases.length >= max) return
         step.phases = [...step.phases, createEmptyPhase()]
       })
@@ -240,26 +270,36 @@ export function estimationReducer(state: EstimationState, action: EstimationActi
         step.phases = step.phases.filter((p) => p.id !== action.phaseId)
       })
     case 'UPDATE_PHASE':
-      return mutateStep(state, action.blockId, action.entityId, action.stepId, (step) => {
-        step.phases = step.phases.map((phase) => {
-          if (phase.id !== action.phaseId) return phase
-          let next = { ...phase, ...action.patch }
-          if (
-            action.patch.calculationMode &&
-            action.patch.calculationMode !== phase.calculationMode
-          ) {
-            if (action.patch.calculationMode === 'automatic') {
-              next = { ...next, value: null, percentage: null, calculationMode: 'automatic' }
-            } else {
-              next = { ...next, percentage: null, value: null, calculationMode: 'manual' }
+      return {
+        ...mutateStep(state, action.blockId, action.entityId, action.stepId, (step) => {
+          step.phases = step.phases.map((phase) => {
+            if (phase.id !== action.phaseId) return phase
+            let next = { ...phase, ...action.patch }
+            if (
+              action.patch.calculationMode &&
+              action.patch.calculationMode !== phase.calculationMode
+            ) {
+              if (action.patch.calculationMode === 'automatic') {
+                next = { ...next, value: null, percentage: null, calculationMode: 'automatic' }
+              } else {
+                next = { ...next, percentage: null, value: null, calculationMode: 'manual' }
+              }
             }
-          }
-          if (next.calculationMode === 'automatic' && next.percentage !== null) {
-            next.value = computeAutomaticValue(step.amount, next.percentage)
-          }
-          return next
-        })
-      })
+            if (next.calculationMode === 'automatic' && next.percentage !== null) {
+              next.value = computeAutomaticValue(step.amount, next.percentage)
+            }
+            return next
+          })
+          if ('phaseType' in action.patch) clearOutOfOrderPhaseTypes(step)
+        }),
+        errors: clearErrors(
+          state.errors,
+          Object.keys(action.patch).map(
+            (field) =>
+              `${action.blockId}.${action.entityId}.${action.stepId}.${action.phaseId}.${field}`,
+          ),
+        ),
+      }
     case 'SET_PHASE_PAGE':
       return mutateStep(state, action.blockId, action.entityId, action.stepId, (step) => {
         step.phasePageIndex = action.pageIndex

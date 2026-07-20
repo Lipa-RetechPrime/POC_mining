@@ -35,6 +35,13 @@ function updateStep(steps: Step[], stepId: string, updater: (step: Step) => Step
   return steps.map((step) => (step.id === stepId ? updater(step) : step))
 }
 
+function clearErrors(errors: FieldErrors, keys: string[]): FieldErrors {
+  if (!keys.some((key) => key in errors)) return errors
+  const next = { ...errors }
+  for (const key of keys) delete next[key]
+  return next
+}
+
 /**
  * Multi cost-item draft form.
  * "+ Add Cost Item" only appends another empty form.
@@ -98,11 +105,12 @@ export function CostItemsDraftForm({
                 step={step}
                 stepNumber={index + 1}
                 errors={stepErrors}
-                onChange={(field, value) =>
+                onChange={(field, value) => {
                   setSteps((prev) =>
                     updateStep(prev, step.id, (s) => patchStepField(s, field, value)),
                   )
-                }
+                  setErrors((prev) => clearErrors(prev, [`${errorPrefix}.${field}`]))
+                }}
                 onLabelChange={(key, value) =>
                   setSteps((prev) =>
                     updateStep(prev, step.id, (s) => ({
@@ -111,9 +119,7 @@ export function CostItemsDraftForm({
                     })),
                   )
                 }
-                onBlurRecompute={() =>
-                  setSteps((prev) => updateStep(prev, step.id, recomputeStep))
-                }
+                onBlurRecompute={() => setSteps((prev) => updateStep(prev, step.id, recomputeStep))}
                 onRemove={
                   steps.length > 1
                     ? () => setSteps((prev) => prev.filter((s) => s.id !== step.id))
@@ -125,7 +131,7 @@ export function CostItemsDraftForm({
                 phaseTypes={phaseTypes}
                 errorPrefix={errorPrefix}
                 errors={errors}
-                onChangePhase={(phaseId, patch) =>
+                onChangePhase={(phaseId, patch) => {
                   setSteps((prev) =>
                     updateStep(prev, step.id, (s) => ({
                       ...s,
@@ -134,7 +140,13 @@ export function CostItemsDraftForm({
                       ),
                     })),
                   )
-                }
+                  setErrors((prev) =>
+                    clearErrors(
+                      prev,
+                      Object.keys(patch).map((field) => `${errorPrefix}.${phaseId}.${field}`),
+                    ),
+                  )
+                }}
                 onAddPhase={() =>
                   setSteps((prev) =>
                     updateStep(prev, step.id, (s) => ({
@@ -152,11 +164,9 @@ export function CostItemsDraftForm({
                   )
                 }
               />
-              {errors[`${errorPrefix}.phaseAmountSum`] ||
-              errors[`${errorPrefix}.percentSum`] ? (
+              {errors[`${errorPrefix}.phaseAmountSum`] || errors[`${errorPrefix}.percentSum`] ? (
                 <p className="mt-3 text-sm text-red-600" role="alert">
-                  {errors[`${errorPrefix}.phaseAmountSum`] ||
-                    errors[`${errorPrefix}.percentSum`]}
+                  {errors[`${errorPrefix}.phaseAmountSum`] || errors[`${errorPrefix}.percentSum`]}
                 </p>
               ) : null}
             </section>

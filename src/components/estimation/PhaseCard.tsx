@@ -1,4 +1,3 @@
-import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { RadioGroup } from '../ui/RadioGroup'
 import { MaterialIcon } from '../ui/MaterialIcon'
@@ -11,6 +10,7 @@ export function PhaseCard({
   phase,
   stepAmount,
   usedTypes,
+  previousTypes,
   phaseTypes,
   errors,
   onChange,
@@ -20,6 +20,7 @@ export function PhaseCard({
   phase: Phase
   stepAmount: number
   usedTypes: Array<PhaseTypeCode | ''>
+  previousTypes?: Array<PhaseTypeCode | ''>
   phaseTypes: PhaseTypeMaster[]
   errors: Record<string, string>
   onChange: (patch: Partial<Phase>) => void
@@ -27,7 +28,12 @@ export function PhaseCard({
   canRemove: boolean
 }) {
   const catalog = phaseTypes.length > 0 ? phaseTypes : FALLBACK_PHASE_TYPES
-  const available = availablePhaseTypes(catalog, usedTypes, phase.phaseType)
+  const available = availablePhaseTypes(
+    catalog,
+    usedTypes,
+    phase.phaseType,
+    previousTypes ?? [],
+  )
   const isAuto = phase.calculationMode === 'automatic'
   const calculatedValue =
     isAuto && phase.percentage !== null
@@ -47,7 +53,7 @@ export function PhaseCard({
         Select Phase
       </option>
       {available.map((t) => (
-        <option key={t.code} value={t.code}>
+        <option key={t.code} value={t.code} disabled={t.disabled} className={`${t.disabled ? 'text-gray-400' : 'text-[--color-portal-navy]'}`}>
           {t.label}
         </option>
       ))}
@@ -59,7 +65,7 @@ export function PhaseCard({
       <button
         // variant="danger"
         aria-label="Remove phase"
-        disabled={!canRemove}
+        // disabled={!canRemove}
         onClick={onRemove}
         // className="!h-7 !w-7"
       >
@@ -114,11 +120,11 @@ export function PhaseCard({
             title="Calculated as Amount × percentage ÷ 100"
             value={
               calculatedValue !== null && calculatedValue !== undefined
-                ? calculatedValue.toFixed(2)
+                ? Math.round(Number(calculatedValue.toFixed(2)))
                 : '0.00'
             }
           />
-          {removeBtn}
+          {canRemove ? removeBtn : null}
         </div>
       ) : (
         <div className="grid min-w-0 grid-cols-[minmax(7.25rem,1.15fr)_minmax(4.5rem,0.85fr)_1.75rem] items-start gap-2">
@@ -136,7 +142,7 @@ export function PhaseCard({
               onChange({ value: e.target.value === '' ? null : Number(e.target.value) })
             }
           />
-          {removeBtn}
+          {canRemove ? removeBtn : null}
         </div>
       )}
     </div>

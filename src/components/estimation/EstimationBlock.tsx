@@ -120,7 +120,6 @@ export function EstimationBlockView({
   onSubmit,
   onCancel,
   submitting,
-  statusMessage,
   isEditing,
 }: {
   block: Block
@@ -130,7 +129,6 @@ export function EstimationBlockView({
   onSubmit?: () => void
   onCancel?: () => void
   submitting?: boolean
-  statusMessage?: string
   isEditing?: boolean
 }) {
   const dispatch = useEstimationDispatch()
@@ -168,7 +166,6 @@ export function EstimationBlockView({
         stepCount={tab.steps.length}
         showSubmit={showSubmit}
         submitting={submitting}
-        statusMessage={statusMessage}
         isEditing={isEditing}
         onSubmit={onSubmit}
         onCancel={onCancel}

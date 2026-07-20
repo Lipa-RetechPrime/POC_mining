@@ -132,20 +132,28 @@ export function PhaseGrid({
       ) : null}
 
       <div className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
-        {visible.map((phase) => (
-          <div key={phase.id} className="min-w-0">
-            <PhaseCard
-              phase={phase}
-              stepAmount={step.amount}
-              phaseTypes={catalog}
-              usedTypes={usedTypes as Array<PhaseTypeCode | ''>}
-              errors={phaseErrors(phase.id)}
-              canRemove={step.phases.length > 1}
-              onChange={(patch) => onChangePhase(phase.id, patch)}
-              onRemove={() => onRemovePhase(phase.id)}
-            />
-          </div>
-        ))}
+        {visible.map((phase) => {
+          const phaseIndex = step.phases.findIndex((p) => p.id === phase.id)
+          const previousTypes = step.phases
+            .slice(0, phaseIndex)
+            .map((p) => p.phaseType)
+
+          return (
+            <div key={phase.id} className="min-w-0">
+              <PhaseCard
+                phase={phase}
+                stepAmount={step.amount}
+                phaseTypes={catalog}
+                usedTypes={usedTypes as Array<PhaseTypeCode | ''>}
+                previousTypes={previousTypes as Array<PhaseTypeCode | ''>}
+                errors={phaseErrors(phase.id)}
+                canRemove={step.phases.length > 1}
+                onChange={(patch) => onChangePhase(phase.id, patch)}
+                onRemove={() => onRemovePhase(phase.id)}
+              />
+            </div>
+          )
+        })}
       </div>
 
       <AddPhaseModal

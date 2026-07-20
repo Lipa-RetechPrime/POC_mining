@@ -99,6 +99,9 @@ export function AddPhaseModal({
               stepAmount={stepAmount}
               phaseTypes={catalog}
               usedTypes={usedTypes as Array<PhaseTypeCode | ''>}
+              previousTypes={
+                existing.map((p) => p.phaseType) as Array<PhaseTypeCode | ''>
+              }
               errors={draftErrors}
               canRemove={phases.length > 1}
               onChange={(patch) => onChangePhase(draft.id, patch)}

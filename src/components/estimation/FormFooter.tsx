@@ -7,7 +7,6 @@ export function CardFooter({
   onSubmit,
   onCancel,
   submitting,
-  statusMessage,
   showSubmit,
   isEditing,
 }: {
@@ -16,7 +15,6 @@ export function CardFooter({
   onSubmit?: () => void
   onCancel?: () => void
   submitting?: boolean
-  statusMessage?: string
   showSubmit?: boolean
   /** When true, primary action shows Update instead of Submit. */
   isEditing?: boolean
@@ -32,11 +30,6 @@ export function CardFooter({
       </span>
 
       <div className="flex flex-wrap items-center gap-3">
-        {statusMessage && showSubmit ? (
-          <span className="text-sm text-portal-muted" role="status">
-            {statusMessage}
-          </span>
-        ) : null}
         {onCancel ? (
           <Button variant="ghost" onClick={onCancel} disabled={submitting}>
             Cancel
@@ -58,19 +51,12 @@ export function CardFooter({
 export function PageSubmitBar({
   onSubmit,
   submitting,
-  statusMessage,
 }: {
   onSubmit: () => void
   submitting: boolean
-  statusMessage?: string
 }) {
   return (
     <div className="flex justify-end gap-3">
-      {statusMessage ? (
-        <span className="self-center text-sm text-portal-muted" role="status">
-          {statusMessage}
-        </span>
-      ) : null}
       <Button variant="primary" disabled={submitting} onClick={onSubmit}>
         {submitting ? 'Submitting…' : 'Submit'}
       </Button>

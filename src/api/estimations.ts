@@ -40,28 +40,6 @@ export function appendCostItem(
   }
 }
 
-const LOCAL_STORAGE_KEY = 'mining_poc_estimations'
-
-function getLocalStore(): Map<string, Estimation> {
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY)
-    if (!raw) return new Map()
-    const parsed = JSON.parse(raw) as Array<[string, Estimation]>
-    return new Map(parsed)
-  } catch {
-    return new Map()
-  }
-}
-
-function saveLocalStore(store: Map<string, Estimation>) {
-  try {
-    const serialized = JSON.stringify(Array.from(store.entries()))
-    localStorage.setItem(LOCAL_STORAGE_KEY, serialized)
-  } catch (e) {
-    console.error('Failed to save to localStorage', e)
-  }
-}
-
 function cleanUuid(id: string): string {
   const clean = id.replace(/^(blk|step)-/, '')
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -218,12 +196,6 @@ function entityIdFromName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, '-')
 }
 
-function estimationHasCostItems(estimation: Estimation): boolean {
-  return estimation.blocks.some((block) =>
-    block.entityTabs.some((tab) => tab.steps.some(isStepPopulated)),
-  )
-}
-
 /** API persists phase `value` only; reverse-derive % for automatic edit fields. */
 function percentageFromValue(value: number | null, amount: number): number | null {
   if (value == null || Number.isNaN(value) || !(amount > 0)) return null
@@ -335,54 +307,22 @@ export function mapDtoToEstimation(dto: InvestmentDto): Estimation {
   }
 }
 
-/** Legacy demo mine id — drop from local cache if still present. */
-const LEGACY_DUMMY_MINE_ID = '11111111-1111-4111-8111-111111111111'
-
 /** Fetch existing estimations from `GET /investments/get-all-list`. */
 export async function fetchInvestments(): Promise<Estimation[]> {
-  try {
-    // GET — no request body.
-    const { data } = await api.get<InvestmentListResponse>('/investments/get-all-list')
-    assertApiSuccess(data, 'Failed to load estimations')
-    return (data.data ?? []).map(mapDtoToEstimation)
-  } catch {
-    // List endpoint unreachable — fall back to local cache.
-    return []
-  }
+  // GET — no request body.
+  const { data } = await api.get<InvestmentListResponse>('/investments/get-all-list')
+  assertApiSuccess(data, 'Failed to load estimations')
+  return (data.data ?? []).map(mapDtoToEstimation)
 }
 
 export async function listEstimations(): Promise<Estimation[]> {
-  const store = getLocalStore()
-  const remote = await fetchInvestments()
-
-  for (const estimation of remote) {
-    if (!estimation.id) continue
-    const local = store.get(estimation.id)
-    // Seed from DB when missing, or when local row has no cost items (stale cache).
-    if (!local || !estimationHasCostItems(local)) {
-      store.set(estimation.id, estimation)
-    }
-  }
-
-  store.delete(LEGACY_DUMMY_MINE_ID)
-  saveLocalStore(store)
-
-  // Prefer real local/remote data. When remote list exists, show those rows
-  // (with local edits), otherwise show everything in the local cache.
-  if (remote.length > 0) {
-    return remote.map((estimation) =>
-      withDerivedAutomaticPercentages(
-        estimation.id && store.has(estimation.id) ? store.get(estimation.id)! : estimation,
-      ),
-    )
-  }
-
-  return Array.from(store.values()).map(withDerivedAutomaticPercentages)
+  return (await fetchInvestments()).map(withDerivedAutomaticPercentages)
 }
 
 export async function getEstimation(id: string): Promise<Estimation> {
-  const store = getLocalStore()
-  const item = store.get(id)
+  const item = (await listEstimations()).find(
+    (estimation) => estimation.id === id || estimation.mine_id === id,
+  )
   if (!item) throw new Error('Estimation not found')
   return withDerivedAutomaticPercentages(item)
 }
@@ -423,12 +363,7 @@ export async function createEstimation(body: Estimation): Promise<Estimation> {
     })),
   }))
 
-  const created: Estimation = { ...prepared, mine_id, blocks: syncedBlocks }
-  const store = getLocalStore()
-  store.set(id, created)
-  saveLocalStore(store)
-
-  return created
+  return { ...prepared, id: mine_id, mine_id, blocks: syncedBlocks }
 }
 
 export async function updateEstimation(id: string, body: Estimation): Promise<Estimation> {
@@ -449,10 +384,6 @@ export async function updateEstimation(id: string, body: Estimation): Promise<Es
   const { data } = await api.put<ApiResponse>('/investments/update', payload)
   assertApiSuccess(data, 'Failed to update estimation')
 
-  const store = getLocalStore()
-  store.set(id, updated)
-  saveLocalStore(store)
-
   return updated
 }
 
@@ -470,9 +401,6 @@ export async function deleteEstimation(id: string): Promise<void> {
     }
   }
 
-  const store = getLocalStore()
-  store.delete(id)
-  saveLocalStore(store)
 }
 
 export async function addCostItemToEstimation(
@@ -552,9 +480,6 @@ export async function removeCostItemFromEstimation(
     mine_id,
     updatedAt: new Date().toISOString(),
   }
-  const store = getLocalStore()
-  store.set(estimationId, saved)
-  saveLocalStore(store)
   return saved
 }
 
@@ -601,12 +526,6 @@ export async function downloadEstimationExcel(mineId: string): Promise<void> {
   if (!mineId) {
     throw new Error('Estimation is missing mine_id')
   }
-  if (mineId === LEGACY_DUMMY_MINE_ID) {
-    throw new Error(
-      'This estimation is demo data and is not on the server. Save a real estimation first, then download.',
-    )
-  }
-
   try {
     const response = await api.post<Blob>(
       '/investments/download-excel',
