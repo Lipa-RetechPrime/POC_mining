@@ -20,20 +20,24 @@ export function StepDetailsRow({
   errors,
   onChange,
   onLabelChange,
+  onAmountModeChange,
   onBlurRecompute,
   onRemove,
 }: {
   step: Step
   stepNumber: number
   errors: Record<string, string>
-  onChange: (field: 'details' | 'manpower' | 'qrts' | 'unitCost', value: string) => void
+  onChange: (field: 'details' | 'manpower' | 'qrts' | 'unitCost' | 'amount', value: string) => void
   onLabelChange: (key: 'label1' | 'label2' | 'label3', value: string) => void
+  onAmountModeChange: (manual: boolean) => void
   onBlurRecompute: () => void
   onRemove?: () => void
 }) {
   const err = (field: string) => errors[field]
   // const labels = step.fieldLabels ?? DEFAULT_LABELS
   const labels =  DEFAULT_LABELS
+  void onLabelChange
+  const isManualAmount = step.amountMode === 'manual'
 
   return (
     <section className="mb-6">
@@ -104,13 +108,26 @@ export function StepDetailsRow({
         />
         <EditableLabeledInput
           label="Amount"
-          type="text"
+          type="number"
           inputMode="decimal"
-          value={step.amount.toFixed(2)}
-          readOnly
-          tabIndex={-1}
-          aria-readonly="true"
+          min={0}
+          step="0.01"
+          value={isManualAmount ? displayNumber(step.amount) : step.amount.toFixed(2)}
+          readOnly={!isManualAmount}
+          tabIndex={isManualAmount ? undefined : -1}
+          aria-readonly={!isManualAmount}
+          error={err('amount')}
+          onChange={(e) => onChange('amount', e.target.value)}
         />
+        <label className="col-span-2 flex items-center gap-2 text-sm text-gray-700 sm:col-span-3 lg:col-span-1">
+          <input
+            type="checkbox"
+            checked={isManualAmount}
+            onChange={(e) => onAmountModeChange(e.target.checked)}
+            className="h-4 w-4 rounded border-gray-300 text-portal-purple focus:ring-portal-purple"
+          />
+          Enter amount manually
+        </label>
       </div>
     </section>
   )

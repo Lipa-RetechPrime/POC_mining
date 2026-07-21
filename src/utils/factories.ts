@@ -35,7 +35,8 @@ export function createEmptyStep(): Step {
     qrts: null,
     unitCost: null,
     amount: 0,
-    phases: [createEmptyPhase()],
+    amountMode: 'automatic',
+    phases: [],
     phasePageIndex: 0,
   }
 }

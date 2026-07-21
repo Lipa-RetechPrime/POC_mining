@@ -98,7 +98,7 @@ export function PhaseCard({
             min={0}
             max={100}
             step="0.1"
-            placeholder="20"
+            // placeholder="20"
             suffix="%"
             aria-label="Percentage share (e.g. 20 for 20%)"
             value={phase.percentage ?? ''}

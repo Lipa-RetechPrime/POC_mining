@@ -6,6 +6,7 @@ import type {
   EntityMaster,
   Estimation,
   FieldErrors,
+  AmountMode,
   PhaseTypeCode,
   PhaseTypeMaster,
 } from '../types/estimation'
@@ -30,7 +31,7 @@ export type EstimationAction =
       blockId: string
       entityId: string
       stepId: string
-      field: 'details' | 'manpower' | 'qrts' | 'unitCost'
+      field: 'details' | 'manpower' | 'qrts' | 'unitCost' | 'amount'
       value: string | number
     }
   | {
@@ -42,10 +43,17 @@ export type EstimationAction =
       value: string
     }
   | { type: 'RECOMPUTE_STEP'; blockId: string; entityId: string; stepId: string }
+  | {
+      type: 'SET_STEP_AMOUNT_MODE'
+      blockId: string
+      entityId: string
+      stepId: string
+      amountMode: AmountMode
+    }
   | { type: 'ADD_STEP'; blockId: string; entityId: string }
   | { type: 'REMOVE_STEP'; blockId: string; entityId: string; stepId: string }
   | { type: 'SET_STEP_INDEX'; blockId: string; entityId: string; index: number }
-  | { type: 'ADD_PHASE'; blockId: string; entityId: string; stepId: string }
+  | { type: 'ADD_PHASE'; blockId: string; entityId: string; stepId: string; count?: number }
   | { type: 'REMOVE_PHASE'; blockId: string; entityId: string; stepId: string; phaseId: string }
   | {
       type: 'UPDATE_PHASE'
@@ -98,6 +106,7 @@ function mutateStep(
 }
 
 function recomputeStepAmounts(step: import('../types/estimation').Step): void {
+  if (step.amountMode === 'manual') return
   step.amount = computeAmount(step.qrts, step.unitCost)
   for (const phase of step.phases) {
     if (phase.calculationMode === 'automatic' && phase.percentage !== null) {
@@ -184,6 +193,9 @@ export function estimationReducer(
         ...mutateStep(state, action.blockId, action.entityId, action.stepId, (step) => {
           if (action.field === 'details') {
             step.details = String(action.value)
+          } else if (action.field === 'amount') {
+            const raw = String(action.value).trim()
+            step.amount = raw === '' ? 0 : Number(raw)
           } else {
             const raw = String(action.value).trim()
             step[action.field] = raw === '' ? null : Number(raw)
@@ -191,6 +203,11 @@ export function estimationReducer(
         }),
         errors: clearErrors(state.errors, [
           `${action.blockId}.${action.entityId}.${action.stepId}.${action.field}`,
+          ...(action.field === 'amount' ||
+          action.field === 'qrts' ||
+          action.field === 'unitCost'
+            ? [`${action.blockId}.${action.entityId}.${action.stepId}.phaseAmountSum`]
+            : []),
         ]),
       }
     case 'UPDATE_STEP_FIELD_LABEL':
@@ -204,6 +221,11 @@ export function estimationReducer(
       })
     case 'RECOMPUTE_STEP':
       return mutateStep(state, action.blockId, action.entityId, action.stepId, recomputeStepAmounts)
+    case 'SET_STEP_AMOUNT_MODE':
+      return mutateStep(state, action.blockId, action.entityId, action.stepId, (step) => {
+        step.amountMode = action.amountMode
+        if (action.amountMode === 'automatic') recomputeStepAmounts(step)
+      })
     case 'ADD_STEP':
       return {
         ...state,
@@ -261,8 +283,13 @@ export function estimationReducer(
     case 'ADD_PHASE':
       return mutateStep(state, action.blockId, action.entityId, action.stepId, (step) => {
         const max = state.phaseTypes.length > 0 ? state.phaseTypes.length : 40
-        if (step.phases.length >= max) return
-        step.phases = [...step.phases, createEmptyPhase()]
+        const count = Math.max(1, Math.floor(action.count ?? 1))
+        const remaining = max - step.phases.length
+        if (remaining <= 0) return
+        step.phases = [
+          ...step.phases,
+          ...Array.from({ length: Math.min(count, remaining) }, () => createEmptyPhase()),
+        ]
       })
     case 'REMOVE_PHASE':
       return mutateStep(state, action.blockId, action.entityId, action.stepId, (step) => {
@@ -297,7 +324,7 @@ export function estimationReducer(
           Object.keys(action.patch).map(
             (field) =>
               `${action.blockId}.${action.entityId}.${action.stepId}.${action.phaseId}.${field}`,
-          ),
+          ).concat(`${action.blockId}.${action.entityId}.${action.stepId}.phaseAmountSum`),
         ),
       }
     case 'SET_PHASE_PAGE':

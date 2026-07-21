@@ -1,42 +1,25 @@
-import {
-  automaticPercentagesSumTo100,
-  phaseValuesSumToAmount,
-  resolvePhaseValue,
-} from './calculations'
+import { phaseValuesSumToAmount, resolvePhaseValue } from './calculations'
 import type { Estimation, EstimationBlock, FieldErrors, Phase, Step } from '../types/estimation'
-
-function phaseKey(blockId: string, entityId: string, stepId: string, phaseId: string, field: string) {
-  return `${blockId}.${entityId}.${stepId}.${phaseId}.${field}`
-}
 
 function stepKey(blockId: string, entityId: string, stepId: string, field: string) {
   return `${blockId}.${entityId}.${stepId}.${field}`
 }
 
-export function validatePhase(
-  phase: Phase,
-  amount: number,
-  errors: FieldErrors,
-  blockId: string,
-  entityId: string,
-  stepId: string,
-): void {
-  const base = (f: string) => phaseKey(blockId, entityId, stepId, phase.id, f)
-  if (!phase.phaseType) {
-    errors[base('phaseType')] = 'Select a phase'
-  }
+/** A phase counts toward the amount sum only once the user entered a value/%. */
+export function phaseHasEnteredValue(phase: Phase): boolean {
   if (phase.calculationMode === 'manual') {
-    if (phase.value === null || phase.value < 0 || Number.isNaN(phase.value)) {
-      errors[base('value')] = 'Enter a value'
-    }
-  } else {
-    if (phase.percentage === null || Number.isNaN(phase.percentage)) {
-      errors[base('percentage')] = 'Enter a percentage (e.g. 20)'
-    } else if (phase.percentage < 0 || phase.percentage > 100) {
-      errors[base('percentage')] = 'Percentage must be between 0 and 100'
-    }
+    return phase.value !== null && !Number.isNaN(phase.value)
   }
-  void amount
+  return phase.percentage !== null && !Number.isNaN(phase.percentage)
+}
+
+/** Empty phase blocks are ignored; filled ones must sum to the cost-item amount. */
+export function phaseAmountSumError(step: Step): string | null {
+  const filled = step.phases.filter(phaseHasEnteredValue)
+  if (filled.length === 0) return null
+  if (phaseValuesSumToAmount(filled, step.amount)) return null
+  const sum = filled.reduce((acc, phase) => acc + resolvePhaseValue(phase, step.amount), 0)
+  return `Phase values must sum to Amount (${step.amount.toFixed(2)}); current sum is ${sum.toFixed(2)}`
 }
 
 export function validateStep(
@@ -54,32 +37,13 @@ export function validateStep(
       errors[stepKey(blockId, entityId, step.id, field)] = 'Enter a valid non-negative number'
     }
   }
-  if (step.phases.length === 0) {
-    errors[stepKey(blockId, entityId, step.id, 'phases')] = 'Add at least one phase'
+  if (!Number.isFinite(step.amount) || step.amount < 0) {
+    errors[stepKey(blockId, entityId, step.id, 'amount')] =
+      'Enter a valid non-negative amount'
   }
-  const types = step.phases.map((p) => p.phaseType).filter(Boolean)
-  if (new Set(types).size !== types.length) {
-    errors[stepKey(blockId, entityId, step.id, 'phaseUnique')] =
-      'Phase type already used on this step'
-  }
-  for (const phase of step.phases) {
-    validatePhase(phase, step.amount, errors, blockId, entityId, step.id)
-  }
-  const allAutomatic =
-    step.phases.length > 0 && step.phases.every((p) => p.calculationMode === 'automatic')
-  if (allAutomatic) {
-    if (!automaticPercentagesSumTo100(step.phases.map((p) => p.percentage))) {
-      errors[stepKey(blockId, entityId, step.id, 'percentSum')] =
-        'Phase percentages must sum to 100%'
-    }
-  }
-  if (step.phases.length > 0 && !phaseValuesSumToAmount(step.phases, step.amount)) {
-    const sum = step.phases.reduce(
-      (acc, phase) => acc + resolvePhaseValue(phase, step.amount),
-      0,
-    )
-    errors[stepKey(blockId, entityId, step.id, 'phaseAmountSum')] =
-      `Phase values must sum to Amount (${step.amount.toFixed(2)}); current sum is ${sum.toFixed(2)}`
+  const sumError = phaseAmountSumError(step)
+  if (sumError) {
+    errors[stepKey(blockId, entityId, step.id, 'phaseAmountSum')] = sumError
   }
 }
 

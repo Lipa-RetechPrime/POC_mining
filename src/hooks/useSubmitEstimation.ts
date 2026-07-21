@@ -12,7 +12,8 @@ function recomputeAll(estimation: Estimation): Estimation {
       entityTabs: block.entityTabs.map((tab) => ({
         ...tab,
         steps: tab.steps.map((step) => {
-          const amount = computeAmount(step.qrts, step.unitCost)
+          const amount =
+            step.amountMode === 'manual' ? step.amount : computeAmount(step.qrts, step.unitCost)
           return {
             ...step,
             amount,

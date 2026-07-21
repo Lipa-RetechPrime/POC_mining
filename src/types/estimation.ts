@@ -1,5 +1,6 @@
 export type PhaseTypeCode = string
 export type CalculationMode = 'manual' | 'automatic'
+export type AmountMode = 'manual' | 'automatic'
 
 export interface Phase {
   id: string
@@ -22,6 +23,8 @@ export interface Step {
   qrts: number | null
   unitCost: number | null
   amount: number
+  /** Omitted values from older saved estimations are treated as automatic. */
+  amountMode?: AmountMode
   phases: Phase[]
   phasePageIndex: number
 }

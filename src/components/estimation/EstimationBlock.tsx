@@ -55,6 +55,15 @@ function StepSection({
             value,
           })
         }
+        onAmountModeChange={(manual) =>
+          dispatch({
+            type: 'SET_STEP_AMOUNT_MODE',
+            blockId,
+            entityId,
+            stepId: step.id,
+            amountMode: manual ? 'manual' : 'automatic',
+          })
+        }
         onBlurRecompute={() =>
           dispatch({
             type: 'RECOMPUTE_STEP',
@@ -90,12 +99,13 @@ function StepSection({
             patch: patch as Partial<Phase>,
           })
         }
-        onAddPhase={() =>
+        onAddPhase={(count) =>
           dispatch({
             type: 'ADD_PHASE',
             blockId,
             entityId,
             stepId: step.id,
+            count,
           })
         }
         onRemovePhase={(phaseId) =>

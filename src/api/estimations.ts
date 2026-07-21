@@ -1,5 +1,6 @@
 import { api } from './client'
 import { createId } from '../utils/factories'
+import { computeAmount } from '../utils/calculations'
 import type { CalculationMode, Estimation, Phase, Step } from '../types/estimation'
 
 /** True when a step has user-entered content (not just the empty factory default). */
@@ -217,7 +218,7 @@ function mapPhasingToPhase(phasing: InvestmentPhasingDto, amount: number): Phase
   }
 }
 
-/** Backfill missing automatic % from stored value (e.g. stale local cache). */
+/** Backfill missing automatic % from stored value (e.g. older API payloads). */
 function withDerivedAutomaticPercentages(estimation: Estimation): Estimation {
   return {
     ...estimation,
@@ -249,6 +250,7 @@ function withDerivedAutomaticPercentages(estimation: Estimation): Estimation {
 function mapCostItemToStep(costItem: InvestmentCostItemDto): Step {
   const [input1, input2, input3] = costItem.inputs
   const amount = costItem.amount_value ?? 0
+  const calculatedAmount = computeAmount(input2?.value ?? null, input3?.value ?? null)
   const phases =
     costItem.phasing.length > 0
       ? costItem.phasing.map((phasing) => mapPhasingToPhase(phasing, amount))
@@ -273,6 +275,9 @@ function mapCostItemToStep(costItem: InvestmentCostItemDto): Step {
     qrts: input2?.value ?? null,
     unitCost: input3?.value ?? null,
     amount,
+    // The API stores the amount but not its entry mode. An amount that differs
+    // from Qrts × Unit Cost can only have been entered manually.
+    amountMode: amount === calculatedAmount ? 'automatic' : 'manual',
     phases,
     phasePageIndex: 0,
   }

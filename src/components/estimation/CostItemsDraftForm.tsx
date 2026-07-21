@@ -8,6 +8,7 @@ import { isValid, validateStep } from '../../utils/validation'
 import type { FieldErrors, Phase, PhaseTypeMaster, Step } from '../../types/estimation'
 
 function recomputeStep(step: Step): Step {
+  if (step.amountMode === 'manual') return step
   const amount = computeAmount(step.qrts, step.unitCost)
   return {
     ...step,
@@ -23,7 +24,7 @@ function recomputeStep(step: Step): Step {
 
 function patchStepField(
   step: Step,
-  field: 'details' | 'manpower' | 'qrts' | 'unitCost',
+  field: 'details' | 'manpower' | 'qrts' | 'unitCost' | 'amount',
   value: string,
 ): Step {
   if (field === 'details') return { ...step, details: value }
@@ -109,7 +110,14 @@ export function CostItemsDraftForm({
                   setSteps((prev) =>
                     updateStep(prev, step.id, (s) => patchStepField(s, field, value)),
                   )
-                  setErrors((prev) => clearErrors(prev, [`${errorPrefix}.${field}`]))
+                  setErrors((prev) =>
+                    clearErrors(prev, [
+                      `${errorPrefix}.${field}`,
+                      ...(field === 'amount' || field === 'qrts' || field === 'unitCost'
+                        ? [`${errorPrefix}.phaseAmountSum`]
+                        : []),
+                    ]),
+                  )
                 }}
                 onLabelChange={(key, value) =>
                   setSteps((prev) =>
@@ -117,6 +125,13 @@ export function CostItemsDraftForm({
                       ...s,
                       fieldLabels: { ...s.fieldLabels, [key]: value },
                     })),
+                  )
+                }
+                onAmountModeChange={(manual) =>
+                  setSteps((prev) =>
+                    updateStep(prev, step.id, (s) =>
+                      recomputeStep({ ...s, amountMode: manual ? 'manual' : 'automatic' }),
+                    ),
                   )
                 }
                 onBlurRecompute={() => setSteps((prev) => updateStep(prev, step.id, recomputeStep))}
@@ -143,15 +158,21 @@ export function CostItemsDraftForm({
                   setErrors((prev) =>
                     clearErrors(
                       prev,
-                      Object.keys(patch).map((field) => `${errorPrefix}.${phaseId}.${field}`),
+                      [
+                        ...Object.keys(patch).map((field) => `${errorPrefix}.${phaseId}.${field}`),
+                        `${errorPrefix}.phaseAmountSum`,
+                      ],
                     ),
                   )
                 }}
-                onAddPhase={() =>
+                onAddPhase={(count) =>
                   setSteps((prev) =>
                     updateStep(prev, step.id, (s) => ({
                       ...s,
-                      phases: [...s.phases, createEmptyPhase()],
+                      phases: [
+                        ...s.phases,
+                        ...Array.from({ length: count }, () => createEmptyPhase()),
+                      ],
                     })),
                   )
                 }
@@ -164,11 +185,6 @@ export function CostItemsDraftForm({
                   )
                 }
               />
-              {errors[`${errorPrefix}.phaseAmountSum`] || errors[`${errorPrefix}.percentSum`] ? (
-                <p className="mt-3 text-sm text-red-600" role="alert">
-                  {errors[`${errorPrefix}.phaseAmountSum`] || errors[`${errorPrefix}.percentSum`]}
-                </p>
-              ) : null}
             </section>
           )
         })}

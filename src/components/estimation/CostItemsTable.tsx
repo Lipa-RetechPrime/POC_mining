@@ -231,7 +231,6 @@ function EstimationTableCard({
   const [activeEntityId, setActiveEntityId] = useState(
     () => block?.activeEntityId || tabs[0]?.entityId || '',
   )
-  const [addOpen, setAddOpen] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -336,7 +335,6 @@ function EstimationTableCard({
         activeId={activeTab?.entityId ?? ''}
         onChange={(id) => {
           setActiveEntityId(id)
-          setAddOpen(false)
           setSaveError(null)
           setPendingDelete(null)
         }}
